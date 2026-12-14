@@ -1,3 +1,33 @@
+# Fork notes (L480/TimeTree-MCP)
+
+This fork of [ehs208/TimeTree-MCP](https://github.com/ehs208/TimeTree-MCP) adds:
+
+- **Streamable HTTP transport** (`TRANSPORT=http`) with bearer-token auth, for running behind an MCP portal. stdio stays the default.
+- **Docker image** `ghcr.io/l480/timetree-mcp` (multi-arch, non-root, read-only friendly).
+- **CI and release** for the image: tests, hadolint, Trivy, signed images on `v*` tags.
+
+```bash
+docker run -d --read-only --cap-drop=ALL --security-opt no-new-privileges \
+  -e HTTP_AUTH_TOKEN="$(openssl rand -hex 24)" \
+  -e TIMETREE_EMAIL=you@example.com -e TIMETREE_PASSWORD=... \
+  -p 127.0.0.1:3000:3000 ghcr.io/l480/timetree-mcp:latest
+```
+
+MCP endpoint: `POST /mcp` with `Authorization: Bearer <HTTP_AUTH_TOKEN>`. Liveness: `GET /health`. See [SECURITY.md](./SECURITY.md) before exposing it.
+
+| Variable | Default | Description |
+|---|---|---|
+| `TRANSPORT` | `stdio` | `stdio` or `http` (the image sets `http`) |
+| `HTTP_HOST` | `::` | Bind address (image: `::`) |
+| `HTTP_PORT` | `3000` | Listen port |
+| `HTTP_AUTH_TOKEN` | - | Required with `http`, at least 32 characters |
+| `HTTP_ALLOWED_HOSTS` | unset | Comma-separated `host[:port]` allowlist for the `Host` header; unset allows any |
+| `TIMETREE_EMAIL` | - | TimeTree login (required) |
+| `TIMETREE_PASSWORD` | - | TimeTree password (required) |
+| `TIMETREE_UPDATE_CHECK` | `true` (`false` with `http`) | Upstream version check |
+
+---
+
 <p align="center">
   <img src="docs/assets/icon.svg" alt="" width="96" height="96">
 </p>

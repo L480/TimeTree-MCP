@@ -49,7 +49,8 @@ Write operations depend on TimeTree web authentication and CSRF handling. Keep e
 - `mcpb/manifest.json`, `mcpb/icon.png` - Claude Desktop extension manifest and icon.
 - `scripts/build-mcpb.mjs` - Bundles the server and all dependencies into one file and packs `build/timetree-mcp-<version>.mcpb`.
 - `scripts/mcpb-packer/` - The MCPB packer locked with its own `package-lock.json`, installed only when building the extension. It is kept out of the main `package.json` so its dev-only advisories do not fail the server's `npm audit`. Update it on purpose, not through the main lockfile.
-- `.github/workflows/release.yml` - On a `v*` tag, tests, builds the `.mcpb`, and creates the GitHub release.
+- `src/transports/http.ts` - Fork addition: Streamable HTTP server (`TRANSPORT=http`), bearer auth, Host allowlist, node-to-fetch adapter around `createMcpHandler`.
+- `Dockerfile` - Fork addition: non-root (UID 8863) image running the HTTP transport; `release.yml` publishes it to `ghcr.io/l480/timetree-mcp` on a `v*` tag (replaces upstream's `.mcpb` release).
 - `docs/FEATURE_CANDIDATES.md` - Observed TimeTree web features not exposed as tools yet, and why.
 - `docs/assets/` - Icon and GitHub social preview (SVG sources plus rendered PNGs), and the README demo GIFs (`demo-en.gif`, `demo-ko.gif`, `demo-ja.gif`).
 
