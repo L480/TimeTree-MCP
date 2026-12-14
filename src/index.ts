@@ -17,6 +17,7 @@ import { CONFIRM_TIMEOUT_MS, confirmationState, confirmBeforeRunning, markConfir
 import { getPrompt, listPrompts } from './tools/prompts.js';
 import { logger, summarizeToolArguments } from './utils/logger.js';
 import { SERVER_VERSION as VERSION } from './config/config.js';
+import { createHttpTransport, readHttpConfig } from './transports/http.js';
 import { fetchNewerVersion, formatUpdateNotice } from './utils/update-check.js';
 
 /** Read by clients before the tool list: the workflow the tool descriptions assume. */
@@ -80,7 +81,9 @@ async function main() {
 
   // Check for a newer version in the background; shown once in the next tool response.
   let updateNotice: string | null = null;
-  if (process.env.TIMETREE_UPDATE_CHECK !== 'false') {
+  const httpMode = process.env.TRANSPORT === 'http';
+  const updateCheck = httpMode ? process.env.TIMETREE_UPDATE_CHECK === 'true' : process.env.TIMETREE_UPDATE_CHECK !== 'false';
+  if (updateCheck) {
     void fetchNewerVersion(VERSION).then((latest) => {
       if (latest) {
         logger.info('Update available', { current: VERSION, latest });
@@ -158,6 +161,32 @@ async function main() {
 
     return server;
   };
+
+  if (httpMode) {
+    const config = readHttpConfig(process.env);
+    const http = createHttpTransport({
+      buildServer,
+      authToken: config.authToken,
+      allowedHosts: config.allowedHosts,
+      onerror: (error) => logger.error('MCP connection error', { error }),
+    });
+    await new Promise<void>((resolve, reject) => {
+      http.server.once('error', reject);
+      http.server.listen(config.port, config.host, resolve);
+    });
+    logger.info('TimeTree MCP Server is listening (Streamable HTTP)', { host: config.host, port: config.port });
+    if (!config.allowedHosts) {
+      logger.warn('HTTP_ALLOWED_HOSTS is not set: any Host header is accepted');
+    }
+    const shutdown = async () => {
+      logger.info('Shutting down TimeTree MCP Server');
+      await http.close();
+      process.exit(0);
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    return;
+  }
 
   // Start server with stdio transport
   const handle = serveStdio(buildServer, { onerror: (error) => logger.error('MCP connection error', { error }) });
