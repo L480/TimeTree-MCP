@@ -4,9 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: "0 0 * * 1"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -63,8 +60,16 @@ jobs:
       - run: npm audit --audit-level=high
 
   docker:
-    name: Docker build (smoke test)
-    runs-on: ubuntu-latest
+    name: Docker build (smoke test, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,28 +81,33 @@ jobs:
           push: false
           load: true
           tags: timetree-mcp:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: timetree-mcp:ci
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Smoke test
         run: |
-          docker run -d --name timetree-mcp-ci \
-            --read-only --cap-drop=ALL --security-opt no-new-privileges \
-            -p 3000:3000 \
-            -e TIMETREE_EMAIL=ci@example.com \
-            -e TIMETREE_PASSWORD=ci-smoke-test \
-            -e HTTP_AUTH_TOKEN="ci-smoke-test-token-32-characters-long" \
-            timetree-mcp:ci
-          for i in $(seq 1 20); do
-            if curl -fsS http://localhost:3000/health; then break; fi
+          test "$(docker run --rm --read-only --cap-drop=ALL --entrypoint id timetree-mcp:ci -u)" = "8863"
+          token="$(openssl rand -hex 32)"
+          docker run -d --name mcp --read-only --cap-drop=ALL \
+            -e HTTP_AUTH_TOKEN="${token}" \
+            -e TIMETREE_EMAIL=ci@example.com -e TIMETREE_PASSWORD=ci-smoke-test \
+            -p 3000:3000 timetree-mcp:ci
+          for _ in $(seq 20); do
+            curl -fsS http://localhost:3000/health && break
             sleep 1
           done
           curl -fsS http://localhost:3000/health
-          test "$(docker exec timetree-mcp-ci id -u)" = "8863"
-          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/mcp \
-            -H 'Content-Type: application/json' -d '{}')
-          test "$status" = "401"
-          docker logs timetree-mcp-ci
-          docker rm -f timetree-mcp-ci
+          status="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/mcp \
+            -H 'Content-Type: application/json' -d '{}')"
+          test "${status}" = "401"
+          docker rm -f mcp
 
   hadolint:
     name: Hadolint
@@ -113,9 +123,6 @@ jobs:
   trivy:
     name: Trivy filesystem scan
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,16 +131,7 @@ jobs:
         with:
           scan-type: fs
           scan-ref: .
-          severity: HIGH,CRITICAL
+          format: table
+          severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-          format: sarif
-          output: trivy-results.sarif
-      # Code scanning (SARIF upload) needs a public repo or GitHub Advanced
-      # Security; on a private repo without GHAS the upload fails with
-      # "Resource not accessible by integration". The scan itself still runs
-      # and still fails the job on HIGH/CRITICAL via exit-code above.
-      - if: always() && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          sarif_file: trivy-results.sarif

@@ -17,7 +17,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-      security-events: write
     steps:
       - name: Lowercase repository owner
         run: echo "REPO_OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "${GITHUB_ENV}"
@@ -39,17 +38,8 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ghcr.io/${{ env.REPO_OWNER }}/timetree-mcp:latest
-          severity: HIGH,CRITICAL
-          # Debian security fixes lag upstream disclosure for many packages, so
-          # without this Trivy floods Code Scanning with CVEs that have no
-          # available fix yet.
+          format: table
+          severity: CRITICAL,HIGH
+          # Debian security fixes lag upstream disclosure, so unfixed CVEs would only add noise.
           ignore-unfixed: true
-          # Otherwise the SARIF output ignores `severity` and uploads every level.
-          limit-severities-for-sarif: true
-          format: sarif
-          output: trivy-image-results.sarif
-      # SARIF upload needs a public repo or GHAS.
-      - if: always() && steps.image.outputs.exists == 'true' && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          sarif_file: trivy-image-results.sarif
+          exit-code: "1"
