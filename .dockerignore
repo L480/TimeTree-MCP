@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+dist
+coverage
+.env
+.env.*
+*.log
+mcpb
+build
+scripts
+tests
+.test-dist
+docs
+*.md
+TimeTree-MCP-install.sh
