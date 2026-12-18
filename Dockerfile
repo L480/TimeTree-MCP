@@ -16,7 +16,7 @@ ARG APP_UID=8863
 COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts
 ARG VERSION=0.0.0
-RUN npm pkg set version="${VERSION}" && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v1.22.22
+RUN apk upgrade --no-cache && npm pkg set version="${VERSION}" && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v1.22.22
 COPY --from=build /app/dist ./dist
 RUN addgroup -S -g ${APP_UID} timetree-mcp && adduser -S -D -H -u ${APP_UID} -G timetree-mcp timetree-mcp
 ENV TRANSPORT=http
