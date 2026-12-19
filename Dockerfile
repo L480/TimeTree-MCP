@@ -20,6 +20,7 @@ RUN apk upgrade --no-cache && npm pkg set version="${VERSION}" && rm -rf /usr/lo
 COPY --from=build /app/dist ./dist
 RUN addgroup -S -g ${APP_UID} timetree-mcp && adduser -S -D -H -u ${APP_UID} -G timetree-mcp timetree-mcp
 # Nothing needs a shell or apk at runtime; keep this the last RUN.
+# hadolint ignore=DL3018
 RUN apk add --no-cache alpine-baselayout-data ca-certificates-bundle \
   && apk del --no-cache alpine-baselayout apk-tools busybox busybox-binsh musl-utils
 ENV TRANSPORT=http
