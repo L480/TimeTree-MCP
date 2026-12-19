@@ -93,7 +93,7 @@ jobs:
           exit-code: "1"
       - name: Smoke test
         run: |
-          test "$(docker run --rm --read-only --cap-drop=ALL --entrypoint id timetree-mcp:ci -u)" = "8863"
+          test "$(docker run --rm --read-only --cap-drop=ALL --entrypoint node timetree-mcp:ci -p 'process.getuid()')" = "8863"
           token="$(openssl rand -hex 32)"
           docker run -d --name mcp --read-only --cap-drop=ALL \
             -e HTTP_AUTH_TOKEN="${token}" \
